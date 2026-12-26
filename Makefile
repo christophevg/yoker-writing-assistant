@@ -1,18 +1,27 @@
--include Makefile.local
--include ~/.yoker/Makefile
+.DEFAULT_GOAL := help
+
+# Standalone fallback: only when the shared utility include below is absent
+# (its sectioned help owns the `help` target then).
+ifeq ($(wildcard $(HOME)/.yoker/Makefile),)
+help: ## Show available targets
+	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  %-18s %s\n", $$1, $$2}' $(firstword $(MAKEFILE_LIST))
+endif
+
+-include $(HOME)/.yoker/Makefile
+-include $(HOME)/.yoker/Makefile.local
 
 .PHONY: env-dev env-run install-pythons test test-cov test-all format format-check lint typecheck check run docs docs-view build pre-publish publish publish-test clean clean-all help
 
 ## Environment
 
 env-dev: ## Install all dependencies (dev + docs)
-	uv sync --all-extras
+	uv sync --all-extras --group dev
 
 env-run: ## Install runtime dependencies only
 	uv sync
 
-install-pythons: ## Install Python 3.11, 3.12
-	uv python install 3.11 3.12
+install-pythons: ## Install Python 3.11, 3.12, 3.13
+	uv python install 3.11 3.12 3.13
 
 ## Testing
 
@@ -31,16 +40,16 @@ format: env-dev ## Format code and fix linting issues
 	uv run ruff format src tests
 	uv run ruff check --fix src tests
 
-format-check: env-dev ## Check code formatting without modifying
-	uv run ruff format --check src tests
-
 lint: env-dev ## Check code for linting issues
 	uv run ruff check src tests
 
 typecheck: env-dev ## Run type checking
 	uv run mypy src
 
-check: format-check lint typecheck test ## Run all quality checks
+format-check: env-dev ## Verify formatting (never mutates)
+	uv run ruff format --check src tests
+
+check: format-check lint typecheck test ## Run all quality checks (never mutates)
 
 ## Running
 
